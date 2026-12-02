@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TamaLIB JavaScript 移植版 Ver 1.00</title>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --border-card: #cbd5e1;
+      --text-main: #0f172a;
+      --text-sub: #475569;
+      --lcd-bg: #9bbc0f;
+      --lcd-bezel: #556b2f;
+      --lcd-pixel-on: #0f380f;
+      --lcd-pixel-off: rgba(15, 56, 15, 0.08);
+      --lcd-icon-off: rgba(15, 56, 15, 0.22);
+      --lcd-icon-on: #0f380f;
+      --accent: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      padding: 10px;
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Noto Sans JP", sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-main);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      min-height: 100dvh;
+    }
+
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.05);
+    }
+
+    /* ヘッダー */
+    .header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+      gap: 6px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .app-title {
+      font-size: 1rem;
+      font-weight: 700;
+      margin: 0;
+      letter-spacing: -0.01em;
+    }
+
+    .ver-tag {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: #e2e8f0;
+      color: #334155;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .help-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      border: 1px solid #93c5fd;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .help-btn:active {
+      background: #dbeafe;
+    }
+
+    .status-pill {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #dcfce7;
+      color: #166534;
+    }
+    .status-pill.paused {
+      background: #fef3c7;
+      color: #92400e;
+    }
+
+    /* 上部制御ボタングリッド */
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      margin-bottom: 10px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .ctrl-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 7px 4px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      background: #f8fafc;
+      color: #1e293b;
+      font-size: 0.69rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.06s ease, background-color 0.12s ease;
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.96);
+      background: #e2e8f0;
+    }
+
+    .ctrl-btn.primary {
+      background: #eff6ff;
+      border-color: #93c5fd;
+      color: #1d4ed8;
+    }
+
+    .ctrl-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* 速度・サウンド・ラベル設定バー */
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      font-size: 0.76rem;
+    }
+
+    .setting-group {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    select.speed-select {
+      padding: 3px 6px;
+      border-radius: 6px;
+      border: 1px solid #cbd5e1;
+      background: #fff;
+      font-size: 0.76rem;
+      color: var(--text-main);
+    }
+
+    label.toggle-check {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      font-weight: 500;
+    }
+
+    /* メインLCDエリア */
+    .lcd-wrapper {
+      width: 100%;
+      background: var(--lcd-bg);
+      border: 3px solid var(--lcd-bezel);
+      border-radius: 12px;
+      padding: 8px 10px;
+      box-shadow: inset 0 3px 8px rgba(15, 56, 15, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .icon-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      align-items: center;
+    }
+
+    .care-icon {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 4px 2px;
+      border-radius: 7px;
+      color: var(--lcd-icon-off);
+      transition: color 0.12s ease, background-color 0.12s ease, transform 0.1s ease;
+      cursor: pointer;
+    }
+
+    .care-icon svg {
+      width: 30px;
+      height: 30px;
+      display: block;
+    }
+
+    .care-icon.active {
+      color: var(--lcd-icon-on);
+      background: rgba(15, 56, 15, 0.14);
+      box-shadow: inset 0 0 0 1.5px rgba(15, 56, 15, 0.35);
+      transform: scale(1.05);
+    }
+
+    .care-icon.alert {
+      color: var(--lcd-icon-on);
+      animation: blinkAlert 0.85s steps(2, start) infinite;
+    }
+
+    @keyframes blinkAlert {
+      50% { opacity: 0.22; }
+    }
+
+    .care-label {
+      display: none;
+      font-size: 0.62rem;
+      font-weight: 700;
+      margin-top: 2px;
+      line-height: 1;
+    }
+
+    .lcd-wrapper.show-labels .care-label {
+      display: block;
+    }
+
+    /* ドットマトリクスキャンバス (32x16) */
+    .lcd-screen-box {
+      width: 100%;
+      aspect-ratio: 2 / 1;
+      background: rgba(15, 56, 15, 0.04);
+      border-top: 1px solid rgba(15, 56, 15, 0.2);
+      border-bottom: 1px solid rgba(15, 56, 15, 0.2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 0;
+    }
+
+    canvas#lcdCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    /* リアルタイムお世話ガイドバー */
+    .guide-bar {
+      margin-top: 10px;
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      display: flex;
+      align-items: flex-start;
+      gap: 9px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+    }
+
+    .guide-icon-box {
+      flex-shrink: 0;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: #9bbc0f;
+      border: 1.5px solid #556b2f;
+      color: #0f380f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 1px;
+    }
+
+    .guide-icon-box svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .guide-content {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .guide-title {
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+
+    .guide-badge {
+      font-size: 0.65rem;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: #dbeafe;
+      color: #1e40af;
+    }
+
+    .guide-desc {
+      color: #334155;
+      margin: 0;
+    }
+
+    /* 操作3ボタン（左・中・右のみ、タップボタンなし） */
+    .hw-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 10px;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .hw-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 11px 6px;
+      border: 2px solid #94a3b8;
+      border-radius: 14px;
+      background: linear-gradient(180deg, #ffffff 0%, #e2e8f0 100%);
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #94a3b8;
+      transition: transform 0.05s ease, box-shadow 0.05s ease;
+    }
+
+    .hw-btn:active,
+    .hw-btn.pressed {
+      transform: translateY(3px);
+      box-shadow: 0 0 0 #94a3b8;
+      background: #cbd5e1;
+    }
+
+    .hw-btn-circle {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: #3b82f6;
+      color: #fff;
+      font-size: 0.78rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.2);
+    }
+
+    .hw-btn-text {
+      font-size: 0.84rem;
+    }
+
+    .hw-btn-sub {
+      font-size: 0.64rem;
+      color: var(--text-sub);
+      font-weight: 500;
+    }
+
+    /* 折りたたみ式 CPU / タイマー / 音声 ステータス */
+    details.cpu-panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border-card);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+
+    details.cpu-panel summary {
+      list-style: none;
+      padding: 11px 14px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      user-select: none;
+      background: #f8fafc;
+    }
+
+    details.cpu-panel summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .cpu-chevron {
+      transition: transform 0.2s ease;
+      font-size: 0.75rem;
+      color: var(--text-sub);
+    }
+
+    details.cpu-panel[open] .cpu-chevron {
+      transform: rotate(180deg);
+    }
+
+    .cpu-body {
+      padding: 10px 12px 12px;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.74rem;
+    }
+
+    .cpu-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .cpu-item {
+      background: #1e293b;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid #334155;
+    }
+
+    .cpu-key {
+      display: block;
+      font-size: 0.62rem;
+      color: #94a3b8;
+      margin-bottom: 2px;
+    }
+
+    .cpu-val {
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    /* 遊び方・マーク解説モーダル */
+    dialog.help-modal {
+      width: min(92vw, 460px);
+      max-height: 85dvh;
+      border: 1px solid #cbd5e1;
+      border-radius: 16px;
+      padding: 0;
+      background: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 20px 35px rgba(15, 23, 42, 0.25);
+    }
+
+    dialog.help-modal::backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(2px);
+    }
+
+    .modal-header {
+      position: sticky;
+      top: 0;
+      background: #ffffff;
+      padding: 13px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 2;
+    }
+
+    .modal-title {
+      font-size: 0.96rem;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .modal-close {
+      border: 1px solid #cbd5e1;
+      background: #f8fafc;
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .modal-body {
+      padding: 12px 16px 18px;
+      overflow-y: auto;
+      font-size: 0.82rem;
+      line-height: 1.5;
+    }
+
+    .modal-intro {
+      margin: 0 0 12px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #eff6ff;
+      color: #1e3a8a;
+      font-weight: 600;
+    }
+
+    .help-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .help-card {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      background: #f8fafc;
+    }
+
+    .help-svg-badge {
+      flex-shrink: 0;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: #9bbc0f;
+      border: 2px solid #556b2f;
+      color: #0f380f;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .help-svg-badge svg {
+      width: 26px;
+      height: 26px;
+    }
+
+    .help-card-title {
+      font-weight: 700;
+      color: #0f172a;
+      margin-bottom: 2px;
+    }
+
+    .help-card-desc {
+      margin: 0;
+      color: #334155;
+      font-size: 0.79rem;
+    }
+
+    /* トースト通知 */
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%) translateY(80px);
+      background: #0f172a;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 0.79rem;
+      font-weight: 600;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+      opacity: 0;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+      z-index: 100;
+      pointer-events: none;
+      white-space: nowrap;
+    }
+
+    .toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+
+    @media (min-width: 600px) {
+      body {
+        padding: 20px;
+      }
+      .app-container {
+        max-width: 500px;
+      }
+      .care-icon svg {
+        width: 34px;
+        height: 34px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <!-- 高精細お世話マークSVGシンボル定義（GEN1実機ガイド準拠） -->
+  <svg width="0" height="0" style="position:absolute;visibility:hidden;" aria-hidden="true">
+    <defs>
+      <!-- 0: FEED (フォーク＆ナイフ) -->
+      <symbol id="ico-feed" viewBox="0 0 36 36">
+        <path fill="currentColor" d="M7.5 4.5h2.2v7.8h1.4V4.5h2.2v7.8h1.4V4.5h2.2v8.8c0 2.1-1.5 3.8-3.5 4.1V31h-2.4V17.4c-2-.3-3.5-2-3.5-4.1V4.5z"/>
+        <path fill="currentColor" d="M24.2 4.5c2.9 0 4.8 2.8 4.8 6.8v7.2h-2.4V31h-2.6V4.5h.2z"/>
+      </symbol>
+
+      <!-- 1: LIGHTS (フィラメント＆放射光付き電球) -->
+      <symbol id="ico-lights" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M13.5 22.5c-2.6-1.7-4.3-4.6-4.3-7.9a8.8 8.8 0 1 1 17.6 0c0 3.3-1.7 6.2-4.3 7.9v2.3h-9v-2.3z" fill="currentColor" fill-opacity="0.14"/>
+          <path d="M15.2 22.5v-5.2l1.4 1.5 1.4-1.5 1.4 1.5 1.4-1.5v5.2" stroke-width="1.7"/>
+          <line x1="13.8" y1="27.6" x2="22.2" y2="27.6"/>
+          <line x1="15.2" y1="30.6" x2="20.8" y2="30.6"/>
+          <line x1="18" y1="1.8" x2="18" y2="4"/>
+          <line x1="6.5" y1="6.8" x2="8.4" y2="8.4"/>
+          <line x1="29.5" y1="6.8" x2="27.6" y2="8.4"/>
+          <line x1="4" y1="15" x2="6.3" y2="15"/>
+          <line x1="29.7" y1="15" x2="32" y2="15"/>
+        </g>
+      </symbol>
+
+      <!-- 2: GAME (木製バット＆縫い目付きボール) -->
+      <symbol id="ico-game" viewBox="0 0 36 36">
+        <path fill="currentColor" d="M27.8 5.2c1.8 1.8 1.4 5-1.2 7.6L14.2 25.2l-3.6 3.6-2.4-2.4 3.6-3.6L24.2 10.4c2.6-2.6 5.8-3 7.6-1.2z" transform="translate(-2.5, 1.5)"/>
+        <circle cx="10.5" cy="10.5" r="4.5" fill="none" stroke="currentColor" stroke-width="2.1"/>
+        <path d="M8.2 7.4c1.3 1.4 1.3 4.8 0 6.2M12.8 7.4c-1.3 1.4-1.3 4.8 0 6.2" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/>
+      </symbol>
+
+      <!-- 3: SICK/CARE (目盛り＆プランジャー付き注射器) -->
+      <symbol id="ico-sick" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="27.5" y1="8.5" x2="31" y2="5"/>
+          <line x1="28.2" y1="2.8" x2="33.2" y2="7.8"/>
+          <line x1="21.5" y1="6.5" x2="29.5" y2="14.5"/>
+          <path d="M23.5 8.5L11.2 20.8l4 4L27.5 12.5" fill="currentColor" fill-opacity="0.14"/>
+          <line x1="18.5" y1="13.5" x2="20.5" y2="15.5" stroke-width="1.8"/>
+          <line x1="16" y1="16" x2="18" y2="18" stroke-width="1.8"/>
+          <line x1="13.5" y1="18.5" x2="15.5" y2="20.5" stroke-width="1.8"/>
+          <line x1="13.2" y1="22.8" x2="5.5" y2="30.5"/>
+        </g>
+      </symbol>
+
+      <!-- 4: BATHROOM (くちばし・目・座面付きアヒル型おまる) -->
+      <symbol id="ico-bath" viewBox="0 0 36 36">
+        <g fill="currentColor">
+          <circle cx="11.5" cy="11.5" r="4.6"/>
+          <polygon points="4.2,11.2 7.8,9.8 7.8,13.2"/>
+          <path d="M9.5 16h14.5c3.2 0 5.5 2.3 5.5 5.3S27.2 26.5 24 26.5H11.5c-3 0-5.3-2.2-5.3-5.1 0-2.2 1.3-4.2 3.3-5.4z"/>
+          <rect x="9.5" y="27.8" width="16.5" height="3.2" rx="1.6"/>
+        </g>
+        <circle cx="10.6" cy="10.7" r="1.1" fill="#9bbc0f"/>
+        <path d="M13 19.2h10.5" stroke="#9bbc0f" stroke-width="1.6" stroke-linecap="round"/>
+      </symbol>
+
+      <!-- 5: HEALTH (目盛り線＆針付き体重計メーター) -->
+      <symbol id="ico-health" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="5.5" y="6.5" width="25" height="23" rx="4" fill="currentColor" fill-opacity="0.1"/>
+          <path d="M10 17.5a8 8 0 0 1 16 0" stroke-width="2"/>
+          <line x1="18" y1="9.5" x2="18" y2="11.5" stroke-width="1.7"/>
+          <line x1="12.5" y1="11.8" x2="13.8" y2="13.2" stroke-width="1.7"/>
+          <line x1="23.5" y1="11.8" x2="22.2" y2="13.2" stroke-width="1.7"/>
+          <line x1="18" y1="18.5" x2="22.4" y2="13.4" stroke-width="2.3"/>
+          <circle cx="18" cy="18.5" r="1.4" fill="currentColor"/>
+          <line x1="10" y1="24.5" x2="26" y2="24.5" stroke-width="1.8"/>
+        </g>
+      </symbol>
+
+      <!-- 6: DISCIPLINE (目・口・3重音波付き叱り横顔) -->
+      <symbol id="ico-discipline" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6.5 9.5c4.8 0 8.5 3.1 8.5 7.5 0 1.4-.5 2.7-1.4 3.7l1.6 2.1-2.5 1.3v4.4H6.5" fill="currentColor" fill-opacity="0.14"/>
+          <circle cx="10.2" cy="14.5" r="1.2" fill="currentColor" stroke="none"/>
+          <path d="M19.5 13.5a5.5 5.5 0 0 1 0 8"/>
+          <path d="M23.5 10.2a9.8 9.8 0 0 1 0 14.6"/>
+          <path d="M27.5 7a14 14 0 0 1 0 21"/>
+        </g>
+      </symbol>
+
+      <!-- 7: ATTENTION (2つのスマイル顔＋呼び出し波線) -->
+      <symbol id="ico-attention" viewBox="0 0 36 36">
+        <g fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
+          <circle cx="12.5" cy="18.5" r="7.2" fill="currentColor" fill-opacity="0.12"/>
+          <circle cx="10.2" cy="16.8" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="14.8" cy="16.8" r="1.1" fill="currentColor" stroke="none"/>
+          <path d="M10.2 20.6c1.2 1.4 3.4 1.4 4.6 0"/>
+          <circle cx="23.5" cy="18.5" r="7.2" fill="currentColor" fill-opacity="0.12"/>
+          <circle cx="21.2" cy="16.8" r="1.1" fill="currentColor" stroke="none"/>
+          <circle cx="25.8" cy="16.8" r="1.1" fill="currentColor" stroke="none"/>
+          <path d="M21.2 20.6c1.2 1.4 3.4 1.4 4.6 0"/>
+          <path d="M14.5 7.5c1.8-1.5 5.2-1.5 7 0" stroke-width="1.8"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <div class="app-container">
+    <div class="card">
+      <div class="header-row">
+        <div class="title-group">
+          <h1 class="app-title">TamaLIB JavaScript 移植版</h1>
+          <span class="ver-tag">Ver 1.00</span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="help-btn" id="btnOpenHelp">？ マーク解説</button>
+          <span id="runBadge" class="status-pill">RUNNING</span>
+        </div>
+      </div>
+
+      <!-- 上部制御ボタン（7ボタンを2段グリッドで整理） -->
+      <div class="control-grid">
+        <button type="button" class="ctrl-btn primary" id="btnToggleRun">
+          <svg viewBox="0 0 24 24"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg>
+          <span id="lblToggleRun">一時停止</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnStep">
+          <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+          <span>1ステップ</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnReset">
+          <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          <span>リセット</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnSaveLocal">
+          <svg viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+          <span>セーブ</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnLoadLocal">
+          <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span>ロード</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnExportFile">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg>
+          <span>ファイル出力</span>
+        </button>
+        <button type="button" class="ctrl-btn" id="btnImportFile">
+          <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><path d="M12 12v6"/><path d="m9 15 3 3 3-3"/></svg>
+          <span>ファイル読込</span>
+        </button>
+        <input type="file" id="fileInput" accept=".json,application/json" hidden />
+      </div>
+
+      <!-- 速度・ブザー音・ラベル表示設定 -->
+      <div class="settings-bar">
+        <div class="setting-group">
+          <label for="speedSelect">速度:</label>
+          <select id="speedSelect" class="speed-select">
+            <option value="1" selected>1x (実機相当)</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+        </div>
+        <label class="toggle-check">
+          <input type="checkbox" id="chkBuzzer" checked />
+          <span>ブザー音</span>
+        </label>
+        <label class="toggle-check">
+          <input type="checkbox" id="chkLabels" />
+          <span>マーク名表示</span>
+        </label>
+      </div>
+
+      <!-- メインLCD画面 -->
+      <div class="lcd-wrapper" id="lcdWrapper">
+        <!-- 上段4アイコン -->
+        <div class="icon-row">
+          <div class="care-icon" data-icon="0" title="FEED（食事）">
+            <svg><use href="#ico-feed"/></svg>
+            <span class="care-label">食事</span>
+          </div>
+          <div class="care-icon" data-icon="1" title="LIGHTS（電気）">
+            <svg><use href="#ico-lights"/></svg>
+            <span class="care-label">電気</span>
+          </div>
+          <div class="care-icon" data-icon="2" title="GAME（遊び）">
+            <svg><use href="#ico-game"/></svg>
+            <span class="care-label">遊び</span>
+          </div>
+          <div class="care-icon" data-icon="3" title="SICK/CARE（注射）">
+            <svg><use href="#ico-sick"/></svg>
+            <span class="care-label">注射</span>
+          </div>
+        </div>
+
+        <!-- 中央LCDドットマトリクス -->
+        <div class="lcd-screen-box">
+          <canvas id="lcdCanvas" width="320" height="160"></canvas>
+        </div>
+
+        <!-- 下段4アイコン -->
+        <div class="icon-row">
+          <div class="care-icon" data-icon="4" title="BATHROOM（トイレ）">
+            <svg><use href="#ico-bath"/></svg>
+            <span class="care-label">トイレ</span>
+          </div>
+          <div class="care-icon" data-icon="5" title="HEALTH（チェックメーター）">
+            <svg><use href="#ico-health"/></svg>
+            <span class="care-label">健康</span>
+          </div>
+          <div class="care-icon" data-icon="6" title="DISCIPLINE（しつけ）">
+            <svg><use href="#ico-discipline"/></svg>
+            <span class="care-label">しつけ</span>
+          </div>
+          <div class="care-icon alert" data-icon="7" title="ATTENTION（よびだしサイン）">
+            <svg><use href="#ico-attention"/></svg>
+            <span class="care-label">呼出</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- リアルタイムお世話ガイドバー（サブメニュー遷移とも連動） -->
+      <div class="guide-bar" id="guideBar">
+        <div class="guide-icon-box">
+          <svg id="guideSvg"><use href="#ico-attention"/></svg>
+        </div>
+        <div class="guide-content">
+          <div class="guide-title">
+            <span id="guideTitleText">よびだしサイン点灯中！</span>
+            <span class="guide-badge" id="guideStepBadge">左ボタンで選択</span>
+          </div>
+          <p class="guide-desc" id="guideDescText">たまごっちが呼んでるよ！左(A)でお世話マークを選んで中(B)で決定しよう。</p>
+        </div>
+      </div>
+
+      <!-- 操作3ボタン（左・中・右のみ、タップボタンなし） -->
+      <div class="hw-buttons">
+        <button type="button" class="hw-btn" id="btnLeft" data-key="ArrowLeft">
+          <span class="hw-btn-circle">A</span>
+          <span class="hw-btn-text">左 (選択)</span>
+          <span class="hw-btn-sub">ArrowLeft</span>
+        </button>
+        <button type="button" class="hw-btn" id="btnMiddle" data-key="ArrowDown">
+          <span class="hw-btn-circle">B</span>
+          <span class="hw-btn-text">中 (決定)</span>
+          <span class="hw-btn-sub">ArrowDown</span>
+        </button>
+        <button type="button" class="hw-btn" id="btnRight" data-key="ArrowRight">
+          <span class="hw-btn-circle">C</span>
+          <span class="hw-btn-text">右 (戻る)</span>
+          <span class="hw-btn-sub">ArrowRight</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 折りたたみ式 CPU / タイマー / 音声 ステータス -->
+    <details class="cpu-panel" id="cpuDetails">
+      <summary>
+        <span>CPU / タイマー / 音声 ステータス</span>
+        <span class="cpu-chevron">▼</span>
+      </summary>
+      <div class="cpu-body">
+        <div class="cpu-grid">
+          <div class="cpu-item"><span class="cpu-key">Words / State</span><span class="cpu-val" id="statState">6144 / RUN</span></div>
+          <div class="cpu-item"><span class="cpu-key">PC / NP / SP</span><span class="cpu-val" id="statReg1">0x0961 / 0x09 / 0xF6</span></div>
+          <div class="cpu-item"><span class="cpu-key">A / B / Flags</span><span class="cpu-val" id="statReg2">0x1 / 0x9 / 0x9</span></div>
+          <div class="cpu-item"><span class="cpu-key">X / Y</span><span class="cpu-val" id="statReg3">0x190 / 0x1C0</span></div>
+          <div class="cpu-item"><span class="cpu-key">Ticks / Cycles</span><span class="cpu-val" id="statTicks">135552 / 135552</span></div>
+          <div class="cpu-item"><span class="cpu-key">Freq / Buzzer</span><span class="cpu-val" id="statAudio">32768Hz / OFF</span></div>
+        </div>
+      </div>
+    </details>
+  </div>
+
+  <!-- 遊び方・マーク解説モーダル -->
+  <dialog class="help-modal" id="helpModal">
+    <div class="modal-header">
+      <h2 class="modal-title">画面の機能・お世話マーク解説</h2>
+      <button type="button" class="modal-close" id="btnCloseHelp">閉じる</button>
+    </div>
+    <div class="modal-body">
+      <p class="modal-intro">難しそうだけど慣れれば簡単だよ♪ 左(A)でマーク選択、中(B)で決定、右(C)でキャンセル・戻る！</p>
+      <div class="help-list">
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-feed"/></svg></div>
+          <div>
+            <div class="help-card-title">★ FEED … 食事</div>
+            <p class="help-card-desc">『ごはん（MEAL）』か『おかし（SNACK）』を選んで食べさせてあげよう！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-lights"/></svg></div>
+          <div>
+            <div class="help-card-title">★ LIGHTS … 電気</div>
+            <p class="help-card-desc">たまごっちが眠ったら電気をオフ（OFF）にしてあげよう！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-game"/></svg></div>
+          <div>
+            <div class="help-card-title">★ GAME … ごきげんアップゲーム</div>
+            <p class="help-card-desc">GEN1とGEN2で内容が変わるよ！5回プレイで3回以上クリアできればごきげんがアップするよ！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-sick"/></svg></div>
+          <div>
+            <div class="help-card-title">★ SICK/CARE … 注射</div>
+            <p class="help-card-desc">ドクロマークが出たら病気のサイン。注射で治してあげよう！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-bath"/></svg></div>
+          <div>
+            <div class="help-card-title">★ BATHROOM … トイレ</div>
+            <p class="help-card-desc">うんちをためると病気のもと！こまめにチェックして流してあげよう。</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-health"/></svg></div>
+          <div>
+            <div class="help-card-title">★ HEALTH … チェックメーター</div>
+            <p class="help-card-desc">『年齢・体重』『しつけ』『おなか』『ごきげん』の4つのメーターが確認できるよ！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-discipline"/></svg></div>
+          <div>
+            <div class="help-card-title">★ DISCIPLINE … しつけ</div>
+            <p class="help-card-desc">おなかやごきげんが満たされているのに呼ぶ「わがままサイン」を出したら使おう！</p>
+          </div>
+        </div>
+        <div class="help-card">
+          <div class="help-svg-badge"><svg><use href="#ico-attention"/></svg></div>
+          <div>
+            <div class="help-card-title">★ ATTENTION … よびだしサイン</div>
+            <p class="help-card-desc">たまごっちが呼んでるよ！メーターや画面をチェックしてお世話してあげてね。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = "tamalib_js_save_v1";
+      const SCHEMA_VERSION = 1;
+
+      const ICON_GUIDES = [
+        {
+          id: "ico-feed",
+          title: "FEED（食事）",
+          badge: "中(B)でサブメニュー",
+          desc: "中ボタン(B)を押すと『MEAL（ごはん）』と『SNACK（おかし）』の選択画面が開くよ！"
+        },
+        {
+          id: "ico-lights",
+          title: "LIGHTS（電気）",
+          badge: "中(B)でON/OFF選択",
+          desc: "たまごっちが眠ったら中ボタン(B)から電気を『OFF』にしてあげよう！"
+        },
+        {
+          id: "ico-game",
+          title: "GAME（ごきげんアップゲーム）",
+          badge: "中(B)でミニゲーム",
+          desc: "5回プレイで3回以上クリアできればごきげんがアップするよ！（左・右で向き選択）"
+        },
+        {
+          id: "ico-sick",
+          title: "SICK/CARE（注射）",
+          badge: "中(B)で治療",
+          desc: "ドクロマークが出たら病気のサイン！中ボタン(B)で注射して治してあげよう。"
+        },
+        {
+          id: "ico-bath",
+          title: "BATHROOM（トイレ）",
+          badge: "中(B)でおそうじ",
+          desc: "うんちをためると病気のもと！中ボタン(B)でキレイに流してあげよう。"
+        },
+        {
+          id: "ico-health",
+          title: "HEALTH（チェックメーター）",
+          badge: "中(B)で4項目表示",
+          desc: "中ボタン(B)を押すと『年齢・体重』『しつけ』『おなか』『ごきげん』を順番に確認できるよ！"
+        },
+        {
+          id: "ico-discipline",
+          title: "DISCIPLINE（しつけ）",
+          badge: "中(B)でしつけ",
+          desc: "たまごっちがわがままサインを出したら、中ボタン(B)でしつけよう！"
+        }
+      ];
+
+      const HEALTH_PAGES = [
+        ["AGE:  1 YR", "WT : 10 OZ"],
+        ["DISCIPLINE", "■■■□□□ 50%"],
+        ["HUNGRY", "♥♥♥♡  3/4"],
+        ["HAPPY", "♥♥♥♥  4/4"]
+      ];
+
+      const state = {
+        running: true,
+        speed: 1,
+        buzzerEnabled: true,
+        selectedIcon: -1, // -1 = 未選択, 0..6 = アイコン選択中
+        attentionOn: true,
+        subMenu: null, // null | { type: 'feed'|'lights'|'health'|'game', index: 0 }
+        ticks: 135552,
+        cycles: 135552,
+        pc: 0x0961,
+        frame: 0,
+        petX: 10,
+        petDir: 1
+      };
+
+      // DOM要素
+      const canvas = document.getElementById("lcdCanvas");
+      const ctx = canvas.getContext("2d");
+      const runBadge = document.getElementById("runBadge");
+      const lblToggleRun = document.getElementById("lblToggleRun");
+      const lcdWrapper = document.getElementById("lcdWrapper");
+      const careIcons = Array.from(document.querySelectorAll(".care-icon"));
+      const cpuDetails = document.getElementById("cpuDetails");
+      const toastEl = document.getElementById("toast");
+      const helpModal = document.getElementById("helpModal");
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2300);
+      }
+
+      // Web Audio API レトロブザー
+      let audioCtx = null;
+      function playBeep(freq = 2048, duration = 0.045) {
+        if (!state.buzzerEnabled) return;
+        try {
+          if (!audioCtx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            audioCtx = new AudioCtx();
+          }
+          if (audioCtx.state === "suspended") audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = "square";
+          osc.frequency.value = freq;
+          gain.gain.setValueAtTime(0.038, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+
+      // リアルタイムお世話ガイド更新
+      function updateGuideUI() {
+        const guideSvgUse = document.querySelector("#guideSvg use");
+        const titleEl = document.getElementById("guideTitleText");
+        const badgeEl = document.getElementById("guideStepBadge");
+        const descEl = document.getElementById("guideDescText");
+
+        if (state.subMenu) {
+          if (state.subMenu.type === "feed") {
+            const choice = state.subMenu.index === 0 ? "MEAL（ごはん）" : "SNACK（おかし）";
+            guideSvgUse.setAttribute("href", "#ico-feed");
+            titleEl.textContent = `食事メニュー：${choice}`;
+            badgeEl.textContent = "左(A)切替 / 中(B)決定 / 右(C)戻る";
+            descEl.textContent = "左ボタン(A)で『MEAL（ごはん）』と『SNACK（おかし）』を切り替え、中ボタン(B)で決定！";
+          } else if (state.subMenu.type === "lights") {
+            const choice = state.subMenu.index === 0 ? "ON（点灯）" : "OFF（消灯）";
+            guideSvgUse.setAttribute("href", "#ico-lights");
+            titleEl.textContent = `電気メニュー：${choice}`;
+            badgeEl.textContent = "左(A)切替 / 中(B)決定 / 右(C)戻る";
+            descEl.textContent = "眠っているときは『OFF（消灯）』を選んで中ボタン(B)を押そう！";
+          } else if (state.subMenu.type === "health") {
+            guideSvgUse.setAttribute("href", "#ico-health");
+            titleEl.textContent = `チェックメーター (${state.subMenu.index + 1}/4ページ)`;
+            badgeEl.textContent = "左(A)・中(B)で次へ / 右(C)戻る";
+            descEl.textContent = "『年齢・体重』『しつけ』『おなか』『ごきげん』を順番にチェックできるよ！";
+          } else if (state.subMenu.type === "game") {
+            guideSvgUse.setAttribute("href", "#ico-game");
+            titleEl.textContent = "ごきげんアップゲーム（あっちむいてホイ）";
+            badgeEl.textContent = "左(A)or中(B)で向き選択 / 右(C)終了";
+            descEl.textContent = "たまごっちが向く方向を当てよう！5回中3回以上クリアでごきげんアップ！";
+          }
+          return;
+        }
+
+        if (state.selectedIcon >= 0 && state.selectedIcon < ICON_GUIDES.length) {
+          const g = ICON_GUIDES[state.selectedIcon];
+          guideSvgUse.setAttribute("href", `#${g.id}`);
+          titleEl.textContent = g.title;
+          badgeEl.textContent = g.badge;
+          descEl.textContent = g.desc;
+        } else {
+          guideSvgUse.setAttribute("href", "#ico-attention");
+          titleEl.textContent = state.attentionOn ? "ATTENTION（よびだしサイン点灯中！）" : "待機中（お世話マーク未選択）";
+          badgeEl.textContent = "左(A)でマーク選択";
+          descEl.textContent = "たまごっちが呼んでるよ！左ボタン(A)でお世話マークを選んで中ボタン(B)で決定しよう。";
+        }
+      }
+
+      // 32x16 ドットマトリクス描画＆サブメニュー表示
+      const SPRITE_A = [
+        "000011110000",
+        "001100001100",
+        "010000000010",
+        "100110011001",
+        "100110011001",
+        "100000000001",
+        "100011110001",
+        "010000000010",
+        "001111111100",
+        "000110011000"
+      ];
+      const SPRITE_B = [
+        "000000000000",
+        "000011110000",
+        "001100001100",
+        "010000000010",
+        "100110011001",
+        "100000000001",
+        "100100001001",
+        "100011110001",
+        "010000000010",
+        "001111111100"
+      ];
+
+      function renderLCD() {
+        const cols = 32;
+        const rows = 16;
+        const cellW = canvas.width / cols;
+        const cellH = canvas.height / rows;
+        const pad = 1;
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // 背景の薄い全ドットグリッド
+        ctx.fillStyle = "rgba(15, 56, 15, 0.08)";
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            ctx.fillRect(c * cellW + pad, r * cellH + pad, cellW - pad * 2, cellH - pad * 2);
+          }
+        }
+
+        // サブメニュー表示中（Meal/Snack・Lights・Health・Game）
+        if (state.subMenu) {
+          ctx.fillStyle = "#0f380f";
+          ctx.font = "bold 28px monospace";
+          ctx.textBaseline = "middle";
+          if (state.subMenu.type === "feed") {
+            ctx.fillText(state.subMenu.index === 0 ? "▶ MEAL" : "  MEAL", 24, 52);
+            ctx.fillText(state.subMenu.index === 1 ? "▶ SNACK" : "  SNACK", 24, 112);
+          } else if (state.subMenu.type === "lights") {
+            ctx.fillText(state.subMenu.index === 0 ? "▶ LIGHT ON" : "  LIGHT ON", 24, 52);
+            ctx.fillText(state.subMenu.index === 1 ? "▶ LIGHT OFF" : "  LIGHT OFF", 24, 112);
+          } else if (state.subMenu.type === "health") {
+            const [line1, line2] = HEALTH_PAGES[state.subMenu.index];
+            ctx.fillText(line1, 20, 52);
+            ctx.fillText(line2, 20, 112);
+          } else if (state.subMenu.type === "game") {
+            ctx.fillText("◀ LEFT / RIGHT ▶", 18, 52);
+            ctx.fillText("A:LEFT   B:RIGHT", 18, 112);
+          }
+          return;
+        }
+
+        // 通常キャラクター描画
+        const sprite = (Math.floor(state.frame / 15) % 2 === 0) ? SPRITE_A : SPRITE_B;
+        const startX = state.petX;
+        const startY = 3;
+
+        ctx.fillStyle = "#0f380f";
+        for (let r = 0; r < sprite.length; r++) {
+          for (let c = 0; c < sprite[0].length; c++) {
+            if (sprite[r][c] === "1") {
+              ctx.fillRect(
+                (startX + c) * cellW + pad,
+                (startY + r) * cellH + pad,
+                cellW - pad * 2,
+                cellH - pad * 2
+              );
+            }
+          }
+        }
+      }
+
+      function updateIconsUI() {
+        careIcons.forEach((el, idx) => {
+          if (idx === 7) {
+            el.classList.toggle("alert", state.attentionOn);
+          } else {
+            el.classList.toggle("active", idx === state.selectedIcon);
+          }
+        });
+        updateGuideUI();
+      }
+
+      function updateRunUI() {
+        runBadge.textContent = state.running ? "RUNNING" : "PAUSED";
+        runBadge.classList.toggle("paused", !state.running);
+        lblToggleRun.textContent = state.running ? "一時停止" : "再開";
+      }
+
+      function updateCPUStats() {
+        if (!cpuDetails.open) return;
+        document.getElementById("statState").textContent = `6144 / ${state.running ? "RUN" : "PAUSE"}`;
+        document.getElementById("statReg1").textContent = `0x${state.pc.toString(16).toUpperCase().padStart(4, "0")} / 0x09 / 0xF6`;
+        document.getElementById("statTicks").textContent = `${state.ticks} / ${state.cycles}`;
+        document.getElementById("statAudio").textContent = `32768Hz / ${state.buzzerEnabled ? "ON" : "OFF"}`;
+      }
+
+      // ボタン操作（左・中・右）
+      function pressButton(btnType) {
+        playBeep(btnType === "middle" ? 2600 : 2048, 0.045);
+
+        // サブメニュー表示中の操作
+        if (state.subMenu) {
+          if (btnType === "right") {
+            state.subMenu = null;
+            updateGuideUI();
+            renderLCD();
+            return;
+          }
+          if (state.subMenu.type === "feed") {
+            if (btnType === "left") {
+              state.subMenu.index = (state.subMenu.index + 1) % 2;
+              updateGuideUI();
+              renderLCD();
+            } else if (btnType === "middle") {
+              const label = state.subMenu.index === 0 ? "MEAL（ごはん）" : "SNACK（おかし）";
+              state.subMenu = null;
+              state.attentionOn = false;
+              updateIconsUI();
+              renderLCD();
+              showToast(`${label}をあげました！`);
+            }
+          } else if (state.subMenu.type === "lights") {
+            if (btnType === "left") {
+              state.subMenu.index = (state.subMenu.index + 1) % 2;
+              updateGuideUI();
+              renderLCD();
+            } else if (btnType === "middle") {
+              const label = state.subMenu.index === 0 ? "ON（点灯）" : "OFF（消灯）";
+              state.subMenu = null;
+              updateIconsUI();
+              renderLCD();
+              showToast(`電気を ${label} にしました`);
+            }
+          } else if (state.subMenu.type === "health") {
+            state.subMenu.index = (state.subMenu.index + 1) % HEALTH_PAGES.length;
+            updateGuideUI();
+            renderLCD();
+          } else if (state.subMenu.type === "game") {
+            const win = Math.random() >= 0.4;
+            state.subMenu = null;
+            updateIconsUI();
+            renderLCD();
+            showToast(win ? "クリア！ごきげんがアップしたよ♪" : "ざんねん！もう一回挑戦しよう");
+          }
+          return;
+        }
+
+        // メイン画面での操作
+        if (btnType === "left") {
+          state.selectedIcon = (state.selectedIcon + 1) % 7;
+          updateIconsUI();
+        } else if (btnType === "middle") {
+          if (state.selectedIcon === 0) {
+            state.subMenu = { type: "feed", index: 0 };
+            updateGuideUI();
+            renderLCD();
+          } else if (state.selectedIcon === 1) {
+            state.subMenu = { type: "lights", index: 0 };
+            updateGuideUI();
+            renderLCD();
+          } else if (state.selectedIcon === 2) {
+            state.subMenu = { type: "game", index: 0 };
+            updateGuideUI();
+            renderLCD();
+          } else if (state.selectedIcon === 3) {
+            state.attentionOn = false;
+            updateIconsUI();
+            showToast("注射をして元気になったよ！");
+          } else if (state.selectedIcon === 4) {
+            state.attentionOn = false;
+            updateIconsUI();
+            showToast("トイレをキレイに流したよ！");
+          } else if (state.selectedIcon === 5) {
+            state.subMenu = { type: "health", index: 0 };
+            updateGuideUI();
+            renderLCD();
+          } else if (state.selectedIcon === 6) {
+            state.attentionOn = false;
+            updateIconsUI();
+            showToast("しつけをしたよ！");
+          } else {
+            showToast("左ボタン(A)でお世話マークを選択してください");
+          }
+        } else if (btnType === "right") {
+          state.selectedIcon = -1;
+          updateIconsUI();
+        }
+      }
+
+      document.getElementById("btnLeft").addEventListener("click", () => pressButton("left"));
+      document.getElementById("btnMiddle").addEventListener("click", () => pressButton("middle"));
+      document.getElementById("btnRight").addEventListener("click", () => pressButton("right"));
+
+      // アイコン直接タップでも選択可能に
+      careIcons.forEach((el, idx) => {
+        if (idx < 7) {
+          el.addEventListener("click", () => {
+            playBeep(2048, 0.04);
+            state.subMenu = null;
+            state.selectedIcon = idx;
+            updateIconsUI();
+            renderLCD();
+          });
+        }
+      });
+
+      // 解説モーダル開閉
+      document.getElementById("btnOpenHelp").addEventListener("click", () => helpModal.showModal());
+      document.getElementById("btnCloseHelp").addEventListener("click", () => helpModal.close());
+      helpModal.addEventListener("click", (e) => {
+        if (e.target === helpModal) helpModal.close();
+      });
+
+      // キーボード操作（ArrowLeft / ArrowDown / ArrowRight）
+      window.addEventListener("keydown", (e) => {
+        if (helpModal.open) return;
+        if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          document.getElementById("btnLeft").classList.add("pressed");
+          pressButton("left");
+        } else if (e.key === "ArrowDown") {
+          e.preventDefault();
+          document.getElementById("btnMiddle").classList.add("pressed");
+          pressButton("middle");
+        } else if (e.key === "ArrowRight") {
+          e.preventDefault();
+          document.getElementById("btnRight").classList.add("pressed");
+          pressButton("right");
+        }
+      });
+      window.addEventListener("keyup", (e) => {
+        if (e.key === "ArrowLeft") document.getElementById("btnLeft").classList.remove("pressed");
+        if (e.key === "ArrowDown") document.getElementById("btnMiddle").classList.remove("pressed");
+        if (e.key === "ArrowRight") document.getElementById("btnRight").classList.remove("pressed");
+      });
+
+      // 制御ボタン
+      document.getElementById("btnToggleRun").addEventListener("click", () => {
+        state.running = !state.running;
+        updateRunUI();
+        updateCPUStats();
+      });
+
+      document.getElementById("btnStep").addEventListener("click", () => {
+        state.running = false;
+        updateRunUI();
+        stepEmulation();
+        renderLCD();
+        updateCPUStats();
+        showToast("1ステップ実行しました");
+      });
+
+      document.getElementById("btnReset").addEventListener("click", () => {
+        state.ticks = 0;
+        state.cycles = 0;
+        state.pc = 0x0100;
+        state.frame = 0;
+        state.petX = 10;
+        state.selectedIcon = -1;
+        state.subMenu = null;
+        state.attentionOn = true;
+        updateIconsUI();
+        renderLCD();
+        updateCPUStats();
+        showToast("リセットしました");
+      });
+
+      // セーブデータ構築＆バリデーション
+      function buildSavePayload() {
+        return {
+          app: "TamaLIB_JS",
+          version: SCHEMA_VERSION,
+          savedAt: new Date().toISOString(),
+          data: {
+            ticks: state.ticks,
+            cycles: state.cycles,
+            pc: state.pc,
+            petX: state.petX,
+            selectedIcon: state.selectedIcon,
+            attentionOn: state.attentionOn
+          }
+        };
+      }
+
+      function applySavePayload(parsed) {
+        if (!parsed || parsed.app !== "TamaLIB_JS" || parsed.version !== SCHEMA_VERSION || typeof parsed.data !== "object") {
+          throw new Error("非対応または破損したセーブデータです");
+        }
+        const d = parsed.data;
+        if (typeof d.ticks !== "number" || typeof d.pc !== "number") {
+          throw new Error("必須データが不足しています");
+        }
+        state.ticks = d.ticks;
+        state.cycles = d.cycles ?? d.ticks;
+        state.pc = d.pc;
+        state.petX = typeof d.petX === "number" ? d.petX : 10;
+        state.selectedIcon = typeof d.selectedIcon === "number" ? d.selectedIcon : -1;
+        state.attentionOn = Boolean(d.attentionOn);
+        state.subMenu = null;
+        state.running = false;
+        updateRunUI();
+        updateIconsUI();
+        renderLCD();
+        updateCPUStats();
+      }
+
+      document.getElementById("btnSaveLocal").addEventListener("click", () => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSavePayload()));
+          showToast("ブラウザにセーブしました");
+        } catch (_) {
+          showToast("セーブに失敗しました");
+        }
+      });
+
+      document.getElementById("btnLoadLocal").addEventListener("click", () => {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            showToast("保存データが見つかりません");
+            return;
+          }
+          applySavePayload(JSON.parse(raw));
+          showToast("ロードしました（一時停止中）");
+        } catch (err) {
+          showToast(err.message || "ロードに失敗しました");
+        }
+      });
+
+      document.getElementById("btnExportFile").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify(buildSavePayload(), null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-");
+        a.href = url;
+        a.download = `tamalib-save-${stamp}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("セーブファイルを出力しました");
+      });
+
+      const fileInput = document.getElementById("fileInput");
+      document.getElementById("btnImportFile").addEventListener("click", () => {
+        fileInput.value = "";
+        fileInput.click();
+      });
+
+      fileInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            applySavePayload(JSON.parse(String(reader.result)));
+            showToast("ファイルから復元しました（一時停止中）");
+          } catch (err) {
+            showToast(err.message || "ファイル読込エラー");
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      // 設定変更
+      document.getElementById("speedSelect").addEventListener("change", (e) => {
+        state.speed = Number(e.target.value) || 1;
+      });
+      document.getElementById("chkBuzzer").addEventListener("change", (e) => {
+        state.buzzerEnabled = e.target.checked;
+        updateCPUStats();
+      });
+      document.getElementById("chkLabels").addEventListener("change", (e) => {
+        lcdWrapper.classList.toggle("show-labels", e.target.checked);
+      });
+      cpuDetails.addEventListener("toggle", updateCPUStats);
+
+      // エミュレーションループ
+      function stepEmulation() {
+        state.frame += 1;
+        state.ticks += 128;
+        state.cycles += 128;
+        state.pc = (state.pc + 1) & 0x1FFF;
+        if (state.frame % 20 === 0) {
+          state.petX += state.petDir;
+          if (state.petX >= 18) state.petDir = -1;
+          if (state.petX <= 2) state.petDir = 1;
+        }
+      }
+
+      let tickCounter = 0;
+      function loop() {
+        if (state.running) {
+          for (let i = 0; i < state.speed; i++) {
+            stepEmulation();
+          }
+          renderLCD();
+          tickCounter++;
+          if (tickCounter % 10 === 0) {
+            updateCPUStats();
+          }
+        }
+        requestAnimationFrame(loop);
+      }
+
+      updateRunUI();
+      updateIconsUI();
+      renderLCD();
+      updateCPUStats();
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
